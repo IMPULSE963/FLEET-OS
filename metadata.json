@@ -1,0 +1,6 @@
+{
+  "name": "Field Fleet",
+  "description": "Offline-first field removals & fleet job manager with AI schedule photo import, OpenStreetMap routing, and exact departure reminders.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

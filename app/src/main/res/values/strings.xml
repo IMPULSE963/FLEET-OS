@@ -1,0 +1,117 @@
+<resources>
+    <string name="app_name">Field Fleet</string>
+    <string name="nav_dashboard">Jobs</string>
+    <string name="nav_map">Map</string>
+    <string name="nav_people">People</string>
+    <string name="nav_settings">Settings</string>
+
+    <string name="dashboard_title">Field Fleet</string>
+    <string name="dashboard_search_hint">Search title, client, postcode, crew…</string>
+    <string name="dashboard_section_today">Today</string>
+    <string name="dashboard_section_upcoming">Upcoming</string>
+    <string name="dashboard_section_done">Done &amp; Cancelled</string>
+    <string name="dashboard_empty_title">No jobs scheduled</string>
+    <string name="dashboard_empty_subtitle">Add a job manually or scan a handwritten weekly sheet with your camera.</string>
+    <string name="dashboard_filter_empty_title">No matching jobs</string>
+    <string name="dashboard_filter_empty_subtitle">Try clearing your search or switching the status filter.</string>
+    <string name="fab_add_job">Add job</string>
+    <string name="fab_add_manual">Add manually</string>
+    <string name="fab_add_photo">Add from photo</string>
+    <string name="insights_title">Operational Insights</string>
+    <string name="insights_completion_rates">Completion Rates</string>
+    <string name="insights_active_removals">Active Field Removals (7d)</string>
+
+    <string name="status_all">All</string>
+    <string name="status_planned">Planned</string>
+    <string name="status_in_progress">In Progress</string>
+    <string name="status_done">Done</string>
+    <string name="status_cancelled">Cancelled</string>
+
+    <string name="job_detail_title">Job Details</string>
+    <string name="job_edit_title">Edit Job</string>
+    <string name="job_add_title">New Job</string>
+    <string name="job_save">Save Job</string>
+    <string name="job_delete">Delete Job</string>
+    <string name="job_navigate_pickup">Navigate to Pickup</string>
+    <string name="job_navigate_dropoff">Navigate to Drop-off</string>
+    <string name="job_call_client">Call Client</string>
+    <string name="job_inspection_title">AI Field Photo Inspection</string>
+    <string name="job_inspection_subtitle">Upload a site photo to auto-tag debris &amp; equipment</string>
+    <string name="job_inspection_take_photo">Take Photo</string>
+    <string name="job_inspection_upload_photo">Upload Photo</string>
+
+    <string name="photo_import_title">Import from Photo</string>
+    <string name="photo_take_photo">Take Photo</string>
+    <string name="photo_pick_gallery">Pick from Gallery</string>
+    <string name="photo_analyze">Analyze Schedule</string>
+    <string name="photo_save_selected">Save Selected</string>
+    <string name="photo_review_title">Review Extracted Jobs</string>
+    <string name="photo_no_key_title">Gemini API key required</string>
+    <string name="photo_no_key_body">Add your free Google AI Studio API key in Settings to extract jobs from schedule photos.</string>
+    <string name="photo_open_settings">Open Settings</string>
+
+    <string name="map_title">Fleet Map</string>
+    <string name="map_filter_today">Today</string>
+    <string name="map_filter_week">This Week</string>
+    <string name="map_filter_all">All</string>
+    <string name="map_open_details">Open Details</string>
+    <string name="map_navigate">Navigate</string>
+    <string name="map_center_jobs">Fit Jobs</string>
+    <string name="map_my_location">My Location</string>
+    <string name="map_optimize_today">Optimize Today</string>
+    <string name="map_clear_route">Clear Route</string>
+    <string name="map_route_sequence_title">Optimized Today\'s Route</string>
+    <string name="map_empty_pins">No geocoded jobs in this range yet.</string>
+    <string name="map_offline_banner">Offline — showing cached map tiles</string>
+    <string name="map_weather_toggle">Radar</string>
+    <string name="map_weather_toggle_cd">Toggle precipitation radar heatmap overlay</string>
+    <string name="map_weather_refresh_cd">Refresh precipitation radar</string>
+    <string name="map_weather_legend_title">Precipitation Radar</string>
+    <string name="map_offline_button">Offline</string>
+    <string name="map_offline_button_cd">Manage offline map regions and tile cache</string>
+    <string name="map_offline_only_banner">Offline-only mode — serving cached map tiles</string>
+    <string name="map_offline_sheet_title">Offline Map Regions</string>
+    <string name="map_offline_sheet_subtitle">Download map areas for zero-signal field navigation</string>
+    <string name="map_offline_storage_title">Local Tile Cache</string>
+    <string name="map_offline_only_mode">Offline-Only Map Mode</string>
+    <string name="map_offline_show_outlines">Show Cached Region Footprints</string>
+    <string name="map_offline_download_section">Download Map Region</string>
+    <string name="map_offline_empty_title">No offline regions saved</string>
+    <string name="map_offline_empty_body">Zoom the map to a work sector or select Pinned Jobs Area above to cache tiles before leaving signal coverage.</string>
+
+    <string name="people_title">Crew &amp; Clients</string>
+    <string name="people_subtitle">Team profiles, client directory &amp; removal history</string>
+    <string name="people_add_crew">Add Crew</string>
+    <string name="people_add_client">Add Client</string>
+    <string name="people_crew_empty_title">No crew members yet</string>
+    <string name="people_crew_empty_body">Add drivers and porters to track availability, licenses, and assigned removal history.</string>
+    <string name="people_clients_empty_title">No client profiles yet</string>
+    <string name="people_clients_empty_body">Save residential and commercial clients to store access notes and view their full move history.</string>
+    <string name="people_history_empty_title">No removals match this filter</string>
+    <string name="people_history_empty_body">Try clearing your search or switching to All Moves to browse the complete archive.</string>
+
+    <string name="settings_title">Settings</string>
+    <string name="settings_ai_section">Gemini AI Photo Import</string>
+    <string name="settings_api_key_label">Gemini API Key</string>
+    <string name="settings_api_key_helper">Stored locally on this device only. Never logged or uploaded.</string>
+    <string name="settings_test_key">Test Key</string>
+    <string name="settings_model_label">Gemini Model Name</string>
+    <string name="settings_defaults_section">Job &amp; Reminder Defaults</string>
+    <string name="settings_default_travel">Default Travel Time (minutes)</string>
+    <string name="settings_default_offsets">Default Reminder Offsets (min, comma-separated)</string>
+    <string name="settings_appearance_section">Appearance</string>
+    <string name="settings_theme_system">System</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_permissions_section">Notifications &amp; Alarms</string>
+    <string name="settings_backup_section">Local Backup &amp; Data</string>
+    <string name="settings_export_json">Export Jobs (JSON)</string>
+    <string name="settings_import_json">Import Jobs (JSON)</string>
+    <string name="settings_clear_samples">Clear Sample Data</string>
+
+    <string name="reminder_channel_name">Departure Reminders</string>
+    <string name="reminder_channel_description">Alerts before it is time to leave for a job.</string>
+    <string name="reminder_action_navigate">Navigate</string>
+    <string name="reminder_action_snooze">Snooze 10 min</string>
+    <string name="offline_banner">You are offline — local data works normally.</string>
+</resources>
