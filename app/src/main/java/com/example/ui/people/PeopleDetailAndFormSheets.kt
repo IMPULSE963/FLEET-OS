@@ -63,6 +63,8 @@ import androidx.compose.ui.unit.dp
 import com.example.data.db.ClientProfileEntity
 import com.example.data.db.ClientType
 import com.example.data.db.CrewAvailability
+import com.example.data.db.CrewDayOverrideEntity
+import com.example.data.db.CrewDayStatus
 import com.example.data.db.CrewMemberEntity
 import com.example.data.db.JobEntity
 import com.example.ui.components.StatusPill
@@ -72,11 +74,17 @@ import com.example.ui.theme.SafetyOrange
 import com.example.util.ClientProfileWithHistory
 import com.example.util.CrewProfileWithHistory
 import com.example.util.DateTimeUtils
+import java.time.LocalDate
 
 @Composable
 fun CrewDetailSheetContent(
     profile: CrewProfileWithHistory,
+    allJobs: List<JobEntity>,
+    dayOverrides: List<CrewDayOverrideEntity>,
+    initialCalendarDate: LocalDate = LocalDate.now(),
     onChangeAvailability: (CrewAvailability) -> Unit,
+    onSetDayOverride: (LocalDate, CrewDayStatus) -> Unit,
+    onClearDayOverride: (LocalDate) -> Unit,
     onCall: (String) -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
@@ -185,6 +193,19 @@ fun CrewDetailSheetContent(
                 MiniStatBox(label = "COMPLETED", value = "${profile.completedMoves}", modifier = Modifier.weight(1f))
                 MiniStatBox(label = "ACTIVE", value = "${profile.activeMoves}", modifier = Modifier.weight(1f))
             }
+        }
+
+        // Interactive Monthly Availability Calendar
+        item(key = "crew_calendar_panel") {
+            CrewMonthCalendarPanel(
+                member = member,
+                allJobs = allJobs,
+                dayOverrides = dayOverrides,
+                initialSelectedDate = initialCalendarDate,
+                onSetDayOverride = onSetDayOverride,
+                onClearDayOverride = onClearDayOverride,
+                onOpenJob = onOpenJob
+            )
         }
 
         // Contact & qualifications card

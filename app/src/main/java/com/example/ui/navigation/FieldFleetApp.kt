@@ -285,6 +285,7 @@ fun FieldFleetApp(
                                 factory = JobDetailViewModel.factory(
                                     jobId = args.jobId,
                                     jobRepository = container.jobRepository,
+                                    peopleRepository = container.peopleRepository,
                                     trafficRoutingRepository = container.trafficRoutingRepository,
                                     imageStorageHelper = container.imageStorageHelper,
                                     geminiJobPhotoInspector = container.geminiJobPhotoInspector

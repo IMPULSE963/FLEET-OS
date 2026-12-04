@@ -36,6 +36,9 @@ interface JobDao {
     @Query("UPDATE jobs SET status = :status, updatedAt = :updatedAt WHERE id = :id")
     suspend fun updateStatus(id: Long, status: JobStatus, updatedAt: Long = System.currentTimeMillis())
 
+    @Query("UPDATE jobs SET crew = :crew, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun updateCrew(id: Long, crew: String?, updatedAt: Long = System.currentTimeMillis())
+
     @Query("UPDATE jobs SET pickupLat = :lat, pickupLng = :lng, updatedAt = :updatedAt WHERE id = :id")
     suspend fun updatePickupCoords(id: Long, lat: Double, lng: Double, updatedAt: Long = System.currentTimeMillis())
 

@@ -85,4 +85,11 @@ class Converters {
     @TypeConverter
     fun toClientType(value: String): ClientType =
         runCatching { ClientType.valueOf(value) }.getOrDefault(ClientType.RESIDENTIAL)
+
+    @TypeConverter
+    fun fromCrewDayStatus(status: CrewDayStatus): String = status.name
+
+    @TypeConverter
+    fun toCrewDayStatus(value: String): CrewDayStatus =
+        runCatching { CrewDayStatus.valueOf(value) }.getOrDefault(CrewDayStatus.AVAILABLE)
 }

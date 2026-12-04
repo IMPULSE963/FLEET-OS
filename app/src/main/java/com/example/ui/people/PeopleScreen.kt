@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.Business
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.GroupAdd
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.LocalShipping
@@ -73,6 +74,7 @@ import com.example.R
 import com.example.data.db.ClientProfileEntity
 import com.example.data.db.ClientType
 import com.example.data.db.CrewAvailability
+import com.example.data.db.CrewDayOverrideEntity
 import com.example.data.db.CrewMemberEntity
 import com.example.data.db.JobEntity
 import com.example.ui.components.StatusPill
@@ -81,10 +83,12 @@ import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.RouteEmerald
 import com.example.ui.theme.SafetyOrange
 import com.example.util.ClientProfileWithHistory
+import com.example.util.CrewCalendarCalculator
 import com.example.util.CrewProfileWithHistory
 import com.example.util.DateTimeUtils
 import com.example.util.ExternalIntents
 import com.example.util.RemovalHistoryFilter
+import java.time.LocalDate
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -98,7 +102,9 @@ fun PeopleScreen(
     val snackbarHostState = remember { SnackbarHostState() }
 
     var selectedCrewId by remember { mutableStateOf<Long?>(null) }
+    var selectedCrewCalendarDate by remember { mutableStateOf(LocalDate.now()) }
     var selectedClientId by remember { mutableStateOf<Long?>(null) }
+    var showAssignCrewModule by remember { mutableStateOf(false) }
     var editingCrew by remember { mutableStateOf<CrewMemberEntity?>(null) }
     var showCreateCrewDialog by remember { mutableStateOf(false) }
     var editingClient by remember { mutableStateOf<ClientProfileEntity?>(null) }
@@ -283,6 +289,58 @@ fun PeopleScreen(
 
                 when (state.selectedTab) {
                     PeopleTab.CREW -> {
+                        // Team Dispatch Assignment Module Banner
+                        item(key = "crew_assign_module_card") {
+                            val activeJobsCount = remember(state.assignableJobs) {
+                                state.assignableJobs.count { it.status.isActive }
+                            }
+                            Surface(
+                                onClick = { showAssignCrewModule = true },
+                                color = FleetNavy,
+                                contentColor = Color.White,
+                                shape = RoundedCornerShape(20.dp),
+                                shadowElevation = 4.dp,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 68.dp)
+                                    .testTag("crew_open_assign_module_button")
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
+                                ) {
+                                    Surface(
+                                        color = SafetyOrange,
+                                        shape = RoundedCornerShape(14.dp),
+                                        modifier = Modifier.size(44.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                imageVector = Icons.Filled.GroupAdd,
+                                                contentDescription = null,
+                                                tint = Color.White,
+                                                modifier = Modifier.size(22.dp)
+                                            )
+                                        }
+                                    }
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "Assign Crew to Removal Job",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.White
+                                        )
+                                        Text(
+                                            text = "$activeJobsCount active move${if (activeJobsCount == 1) "" else "s"} • Multi-select team & check calendar conflicts",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = Color.White.copy(alpha = 0.78f)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
                         if (state.unprofiledCrewNames.isNotEmpty()) {
                             item(key = "unprofiled_crew_banner") {
                                 Surface(
@@ -328,7 +386,16 @@ fun PeopleScreen(
                             items(state.crewProfiles, key = { "crew_${it.member.id}" }) { profile ->
                                 CrewProfileCard(
                                     profile = profile,
-                                    onClick = { selectedCrewId = profile.member.id },
+                                    allJobs = state.allJobs,
+                                    dayOverrides = state.dayOverrides,
+                                    onClick = {
+                                        selectedCrewCalendarDate = LocalDate.now()
+                                        selectedCrewId = profile.member.id
+                                    },
+                                    onDayClick = { tappedDate ->
+                                        selectedCrewCalendarDate = tappedDate
+                                        selectedCrewId = profile.member.id
+                                    },
                                     onCall = { phone -> ExternalIntents.dialPhone(context, phone) }
                                 )
                             }
@@ -431,7 +498,7 @@ fun PeopleScreen(
         }
     }
 
-    // Crew Profile Detail & Move History Bottom Sheet
+    // Crew Profile Detail, Availability Calendar & Move History Bottom Sheet
     selectedCrewProfile?.let { profile ->
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
@@ -440,8 +507,17 @@ fun PeopleScreen(
         ) {
             CrewDetailSheetContent(
                 profile = profile,
+                allJobs = state.allJobs,
+                dayOverrides = state.dayOverrides,
+                initialCalendarDate = selectedCrewCalendarDate,
                 onChangeAvailability = { availability ->
                     viewModel.updateCrewAvailability(profile.member.id, availability)
+                },
+                onSetDayOverride = { date, dayStatus ->
+                    viewModel.setCrewDayOverride(profile.member.id, date, dayStatus)
+                },
+                onClearDayOverride = { date ->
+                    viewModel.clearCrewDayOverride(profile.member.id, date)
                 },
                 onCall = { phone -> ExternalIntents.dialPhone(context, phone) },
                 onEdit = {
@@ -456,6 +532,27 @@ fun PeopleScreen(
                     selectedCrewId = null
                     onOpenJobDetail(jobId)
                 }
+            )
+        }
+    }
+
+    // Multi-Member Crew Assignment Module Bottom Sheet
+    if (showAssignCrewModule) {
+        val assignSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { showAssignCrewModule = false },
+            sheetState = assignSheetState
+        ) {
+            AssignCrewToJobSheetContent(
+                assignableJobs = state.assignableJobs,
+                lockedJob = null,
+                crewMembers = state.allCrewMembers,
+                allJobs = state.allJobs,
+                dayOverrides = state.dayOverrides,
+                onSaveAssignment = { job, selectedNames ->
+                    viewModel.assignCrewToJob(job, selectedNames)
+                },
+                onDismiss = { showAssignCrewModule = false }
             )
         }
     }
@@ -619,11 +716,21 @@ private fun PeopleSegmentButton(
 @Composable
 private fun CrewProfileCard(
     profile: CrewProfileWithHistory,
+    allJobs: List<JobEntity>,
+    dayOverrides: List<CrewDayOverrideEntity>,
     onClick: () -> Unit,
+    onDayClick: (LocalDate) -> Unit,
     onCall: (String) -> Unit
 ) {
     val member = profile.member
     val statusColor = availabilityColor(member.availability)
+    val nextSevenDays = remember(member, allJobs, dayOverrides) {
+        CrewCalendarCalculator.buildNextSevenDays(
+            member = member,
+            allJobs = allJobs,
+            overrides = dayOverrides
+        )
+    }
 
     Surface(
         color = MaterialTheme.colorScheme.surface,
@@ -709,6 +816,12 @@ private fun CrewProfileCard(
                     }
                 }
             }
+
+            // Immediate 7-day availability calendar strip right on the card
+            CrewWeekAvailabilityStrip(
+                days = nextSevenDays,
+                onDayClick = onDayClick
+            )
 
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),

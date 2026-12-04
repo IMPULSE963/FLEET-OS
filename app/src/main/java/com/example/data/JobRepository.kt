@@ -98,6 +98,12 @@ class JobRepository(
         onJobsMutated?.invoke()
     }
 
+    suspend fun updateJobCrew(jobId: Long, crew: String?) {
+        val cleaned = crew?.trim()?.ifBlank { null }
+        jobDao.updateCrew(jobId, cleaned, System.currentTimeMillis())
+        onJobsMutated?.invoke()
+    }
+
     suspend fun updateTravelBuffer(jobId: Long, newTravelMinutes: Int): Boolean {
         val job = jobDao.getJobById(jobId) ?: return false
         val clamped = newTravelMinutes.coerceIn(5, 600)

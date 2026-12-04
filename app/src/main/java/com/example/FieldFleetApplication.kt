@@ -56,7 +56,8 @@ class AppContainer(context: Context) {
     val peopleRepository: PeopleRepository by lazy {
         PeopleRepository(
             crewMemberDao = database.crewMemberDao(),
-            clientProfileDao = database.clientProfileDao()
+            clientProfileDao = database.clientProfileDao(),
+            crewAvailabilityDayDao = database.crewAvailabilityDayDao()
         )
     }
     val jobRepository: JobRepository by lazy {

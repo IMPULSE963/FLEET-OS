@@ -4,16 +4,22 @@ import com.example.data.db.ClientProfileDao
 import com.example.data.db.ClientProfileEntity
 import com.example.data.db.ClientType
 import com.example.data.db.CrewAvailability
+import com.example.data.db.CrewAvailabilityDayDao
+import com.example.data.db.CrewDayOverrideEntity
+import com.example.data.db.CrewDayStatus
 import com.example.data.db.CrewMemberDao
 import com.example.data.db.CrewMemberEntity
 import kotlinx.coroutines.flow.Flow
+import java.time.LocalDate
 
 class PeopleRepository(
     private val crewMemberDao: CrewMemberDao,
-    private val clientProfileDao: ClientProfileDao
+    private val clientProfileDao: ClientProfileDao,
+    private val crewAvailabilityDayDao: CrewAvailabilityDayDao
 ) {
     val allCrewMembers: Flow<List<CrewMemberEntity>> = crewMemberDao.observeAllCrew()
     val allClients: Flow<List<ClientProfileEntity>> = clientProfileDao.observeAllClients()
+    val allDayOverrides: Flow<List<CrewDayOverrideEntity>> = crewAvailabilityDayDao.observeAllOverrides()
 
     suspend fun saveCrewMember(member: CrewMemberEntity): Long {
         val now = System.currentTimeMillis()
@@ -41,7 +47,29 @@ class PeopleRepository(
         crewMemberDao.updateAvailability(crewId, availability, System.currentTimeMillis())
     }
 
+    suspend fun setCrewDayOverride(
+        crewMemberId: Long,
+        date: LocalDate,
+        status: CrewDayStatus,
+        note: String? = null
+    ) {
+        crewAvailabilityDayDao.upsertOverride(
+            CrewDayOverrideEntity(
+                crewMemberId = crewMemberId,
+                epochDay = date.toEpochDay(),
+                status = status,
+                note = note?.trim()?.ifBlank { null },
+                updatedAt = System.currentTimeMillis()
+            )
+        )
+    }
+
+    suspend fun clearCrewDayOverride(crewMemberId: Long, date: LocalDate) {
+        crewAvailabilityDayDao.deleteOverride(crewMemberId, date.toEpochDay())
+    }
+
     suspend fun deleteCrewMember(crewId: Long) {
+        crewAvailabilityDayDao.deleteOverridesForCrew(crewId)
         crewMemberDao.deleteCrewById(crewId)
     }
 
@@ -119,7 +147,20 @@ class PeopleRepository(
                     isSample = true
                 )
             )
-            crewMemberDao.insertAllCrew(starterCrew)
+            val insertedIds = crewMemberDao.insertAllCrew(starterCrew)
+            // Seed a realistic upcoming leave day for Dan so the availability calendar immediately demonstrates color states
+            val danId = insertedIds.lastOrNull()
+            if (danId != null && danId > 0L) {
+                val today = LocalDate.now()
+                crewAvailabilityDayDao.upsertOverride(
+                    CrewDayOverrideEntity(
+                        crewMemberId = danId,
+                        epochDay = today.plusDays(2).toEpochDay(),
+                        status = CrewDayStatus.LEAVE,
+                        note = "Booked day off"
+                    )
+                )
+            }
         }
 
         if (clientProfileDao.countClients() == 0) {

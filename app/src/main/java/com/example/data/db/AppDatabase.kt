@@ -13,9 +13,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         JobEntity::class,
         GeocodeCacheEntity::class,
         CrewMemberEntity::class,
-        ClientProfileEntity::class
+        ClientProfileEntity::class,
+        CrewDayOverrideEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -24,6 +25,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun geocodeCacheDao(): GeocodeCacheDao
     abstract fun crewMemberDao(): CrewMemberDao
     abstract fun clientProfileDao(): ClientProfileDao
+    abstract fun crewAvailabilityDayDao(): CrewAvailabilityDayDao
 
     companion object {
         private const val DB_NAME = "field_fleet.db"
@@ -79,13 +81,30 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `crew_availability_days` (
+                        `crewMemberId` INTEGER NOT NULL,
+                        `epochDay` INTEGER NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `note` TEXT,
+                        `updatedAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`crewMemberId`, `epochDay`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         fun build(context: Context): AppDatabase =
             Room.databaseBuilder(
                 context.applicationContext,
                 AppDatabase::class.java,
                 DB_NAME
             )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .fallbackToDestructiveMigration(dropAllTables = false)
                 .build()
     }

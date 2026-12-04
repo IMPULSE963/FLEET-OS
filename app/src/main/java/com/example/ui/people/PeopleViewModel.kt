@@ -8,9 +8,12 @@ import com.example.data.PeopleRepository
 import com.example.data.db.ClientProfileEntity
 import com.example.data.db.ClientType
 import com.example.data.db.CrewAvailability
+import com.example.data.db.CrewDayOverrideEntity
+import com.example.data.db.CrewDayStatus
 import com.example.data.db.CrewMemberEntity
 import com.example.data.db.JobEntity
 import com.example.util.ClientProfileWithHistory
+import com.example.util.CrewCalendarCalculator
 import com.example.util.CrewProfileWithHistory
 import com.example.util.DiscoveredClientCandidate
 import com.example.util.PeopleHistoryMatcher
@@ -22,6 +25,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 
 enum class PeopleTab(val label: String) {
     CREW("Crew"),
@@ -38,6 +42,10 @@ data class PeopleUiState(
     val unprofiledCrewNames: List<String> = emptyList(),
     val unprofiledClients: List<DiscoveredClientCandidate> = emptyList(),
     val historyJobs: List<JobEntity> = emptyList(),
+    val allJobs: List<JobEntity> = emptyList(),
+    val assignableJobs: List<JobEntity> = emptyList(),
+    val allCrewMembers: List<CrewMemberEntity> = emptyList(),
+    val dayOverrides: List<CrewDayOverrideEntity> = emptyList(),
     val historySummary: RemovalHistorySummary = RemovalHistorySummary(),
     val totalCrewCount: Int = 0,
     val availableCrewCount: Int = 0,
@@ -47,7 +55,7 @@ data class PeopleUiState(
 
 class PeopleViewModel(
     private val peopleRepository: PeopleRepository,
-    jobRepository: JobRepository
+    private val jobRepository: JobRepository
 ) : ViewModel() {
 
     private val selectedTabFlow = MutableStateFlow(PeopleTab.CREW)
@@ -67,9 +75,10 @@ class PeopleViewModel(
     val uiState: StateFlow<PeopleUiState> = combine(
         peopleRepository.allCrewMembers,
         peopleRepository.allClients,
+        peopleRepository.allDayOverrides,
         jobRepository.allJobs,
         controlsFlow
-    ) { crewMembers, clients, allJobs, controls ->
+    ) { crewMembers, clients, overrides, allJobs, controls ->
         val crewWithHistory = PeopleHistoryMatcher.buildCrewProfilesWithHistory(
             crewMembers = crewMembers,
             allJobs = allJobs,
@@ -87,6 +96,10 @@ class PeopleViewModel(
             filter = controls.historyFilter,
             query = controls.query
         )
+        val assignable = allJobs.sortedWith(
+            compareByDescending<JobEntity> { it.status.isActive }
+                .thenBy { it.startDateTime }
+        )
         val summary = PeopleHistoryMatcher.computeHistorySummary(allJobs)
 
         PeopleUiState(
@@ -98,6 +111,10 @@ class PeopleViewModel(
             unprofiledCrewNames = unprofiledCrew,
             unprofiledClients = unprofiledClients,
             historyJobs = historyJobs,
+            allJobs = allJobs,
+            assignableJobs = assignable,
+            allCrewMembers = crewMembers,
+            dayOverrides = overrides,
             historySummary = summary,
             totalCrewCount = crewMembers.size,
             availableCrewCount = crewMembers.count { it.availability == CrewAvailability.AVAILABLE },
@@ -169,6 +186,38 @@ class PeopleViewModel(
     fun updateCrewAvailability(crewId: Long, availability: CrewAvailability) {
         viewModelScope.launch {
             peopleRepository.updateCrewAvailability(crewId, availability)
+        }
+    }
+
+    fun setCrewDayOverride(
+        crewMemberId: Long,
+        date: LocalDate,
+        status: CrewDayStatus,
+        note: String? = null
+    ) {
+        viewModelScope.launch {
+            peopleRepository.setCrewDayOverride(crewMemberId, date, status, note)
+            messageFlow.value = "Updated calendar for ${date.dayOfMonth}/${date.monthValue}: ${status.displayName}."
+        }
+    }
+
+    fun clearCrewDayOverride(crewMemberId: Long, date: LocalDate) {
+        viewModelScope.launch {
+            peopleRepository.clearCrewDayOverride(crewMemberId, date)
+            messageFlow.value = "Reset ${date.dayOfMonth}/${date.monthValue} to automatic schedule."
+        }
+    }
+
+    fun assignCrewToJob(job: JobEntity, selectedCrewNames: List<String>) {
+        viewModelScope.launch {
+            val formatted = CrewCalendarCalculator.formatAssignedCrewNames(selectedCrewNames)
+            jobRepository.updateJobCrew(job.id, formatted)
+            val count = selectedCrewNames.distinctBy { it.trim().lowercase() }.count { it.isNotBlank() }
+            messageFlow.value = if (count == 0) {
+                "Cleared crew assignment for '${job.title}'."
+            } else {
+                "Assigned $count crew member${if (count == 1) "" else "s"} to '${job.title}'."
+            }
         }
     }
 

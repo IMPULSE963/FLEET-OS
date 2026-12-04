@@ -46,3 +46,21 @@ data class ClientProfileEntity(
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
 )
+
+enum class CrewDayStatus(val displayName: String) {
+    AVAILABLE("Available"),
+    OFF_DUTY("Off Duty"),
+    LEAVE("Leave / Holiday")
+}
+
+@Entity(
+    tableName = "crew_availability_days",
+    primaryKeys = ["crewMemberId", "epochDay"]
+)
+data class CrewDayOverrideEntity(
+    val crewMemberId: Long,
+    val epochDay: Long,
+    val status: CrewDayStatus,
+    val note: String? = null,
+    val updatedAt: Long = System.currentTimeMillis()
+)

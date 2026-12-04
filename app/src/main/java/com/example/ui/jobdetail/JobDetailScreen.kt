@@ -51,6 +51,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -59,6 +60,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -87,6 +89,10 @@ import com.example.ai.GeminiJobPhotoInspector
 import com.example.ai.ImageStorageHelper
 import com.example.ai.JobPhotoInspectionOutcome
 import com.example.data.JobRepository
+import com.example.data.PeopleRepository
+import com.example.data.db.CrewAvailability
+import com.example.data.db.CrewDayOverrideEntity
+import com.example.data.db.CrewMemberEntity
 import com.example.data.db.JobEntity
 import com.example.data.db.JobStatus
 import com.example.data.traffic.SingleJobTrafficEstimate
@@ -95,6 +101,7 @@ import com.example.reminders.ReminderTimeCalculator
 import com.example.ui.components.EmptyStateView
 import com.example.ui.components.LeaveCountdownBadge
 import com.example.ui.components.StatusPill
+import com.example.ui.people.AssignCrewToJobSheetContent
 import com.example.ui.theme.FleetNavy
 import com.example.ui.theme.FleetNavyDeep
 import com.example.ui.theme.JetBrainsMonoFontFamily
@@ -103,6 +110,8 @@ import com.example.ui.theme.SafetyOrange
 import com.example.ui.theme.TrafficClear
 import com.example.ui.theme.TrafficHeavy
 import com.example.ui.theme.TrafficModerate
+import com.example.util.AssignedCrewStatusItem
+import com.example.util.CrewCalendarCalculator
 import com.example.util.DateTimeUtils
 import com.example.util.ExternalIntents
 import com.example.util.TrafficSeverity
@@ -110,6 +119,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -123,9 +133,17 @@ data class JobTrafficUiState(
     val message: String? = null
 )
 
+data class JobCrewDispatchState(
+    val assignedCrew: List<AssignedCrewStatusItem> = emptyList(),
+    val allCrewMembers: List<CrewMemberEntity> = emptyList(),
+    val allJobs: List<JobEntity> = emptyList(),
+    val dayOverrides: List<CrewDayOverrideEntity> = emptyList()
+)
+
 class JobDetailViewModel(
     private val jobId: Long,
     private val jobRepository: JobRepository,
+    private val peopleRepository: PeopleRepository,
     private val trafficRoutingRepository: TrafficRoutingRepository,
     private val imageStorageHelper: ImageStorageHelper,
     private val geminiJobPhotoInspector: GeminiJobPhotoInspector
@@ -138,6 +156,34 @@ class JobDetailViewModel(
             initialValue = null
         )
 
+    val crewDispatchState: StateFlow<JobCrewDispatchState> = combine(
+        jobRepository.observeJob(jobId),
+        peopleRepository.allCrewMembers,
+        jobRepository.allJobs,
+        peopleRepository.allDayOverrides
+    ) { currentJob, crewMembers, allJobs, overrides ->
+        val assigned = if (currentJob == null) {
+            emptyList()
+        } else {
+            CrewCalendarCalculator.resolveAssignedCrewForJob(
+                job = currentJob,
+                crewMembers = crewMembers,
+                allJobs = allJobs,
+                overrides = overrides
+            )
+        }
+        JobCrewDispatchState(
+            assignedCrew = assigned,
+            allCrewMembers = crewMembers,
+            allJobs = allJobs,
+            dayOverrides = overrides
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = JobCrewDispatchState()
+    )
+
     private val _trafficState = MutableStateFlow(JobTrafficUiState())
     val trafficState: StateFlow<JobTrafficUiState> = _trafficState.asStateFlow()
 
@@ -147,6 +193,29 @@ class JobDetailViewModel(
     fun updateStatus(status: JobStatus) {
         viewModelScope.launch {
             jobRepository.updateStatus(jobId, status)
+        }
+    }
+
+    fun updateCrewAssignment(selectedCrewNames: List<String>) {
+        viewModelScope.launch {
+            val formatted = CrewCalendarCalculator.formatAssignedCrewNames(selectedCrewNames)
+            jobRepository.updateJobCrew(jobId, formatted)
+            val count = selectedCrewNames.distinctBy { it.trim().lowercase() }.count { it.isNotBlank() }
+            _trafficState.update {
+                it.copy(
+                    message = if (count == 0) {
+                        "Cleared crew assignment."
+                    } else {
+                        "Updated crew assignment ($count member${if (count == 1) "" else "s"})."
+                    }
+                )
+            }
+        }
+    }
+
+    fun updateCrewMemberAvailability(crewId: Long, availability: CrewAvailability) {
+        viewModelScope.launch {
+            peopleRepository.updateCrewAvailability(crewId, availability)
         }
     }
 
@@ -332,6 +401,7 @@ class JobDetailViewModel(
         fun factory(
             jobId: Long,
             jobRepository: JobRepository,
+            peopleRepository: PeopleRepository,
             trafficRoutingRepository: TrafficRoutingRepository,
             imageStorageHelper: ImageStorageHelper,
             geminiJobPhotoInspector: GeminiJobPhotoInspector
@@ -341,6 +411,7 @@ class JobDetailViewModel(
                 JobDetailViewModel(
                     jobId = jobId,
                     jobRepository = jobRepository,
+                    peopleRepository = peopleRepository,
                     trafficRoutingRepository = trafficRoutingRepository,
                     imageStorageHelper = imageStorageHelper,
                     geminiJobPhotoInspector = geminiJobPhotoInspector
@@ -359,11 +430,13 @@ fun JobDetailScreen(
     onOpenSettings: () -> Unit
 ) {
     val job by viewModel.job.collectAsStateWithLifecycle()
+    val crewDispatchState by viewModel.crewDispatchState.collectAsStateWithLifecycle()
     val trafficState by viewModel.trafficState.collectAsStateWithLifecycle()
     val inspectionState by viewModel.inspectionState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     var showDeleteConfirm by remember { mutableStateOf(false) }
+    var showAssignCrewSheet by remember { mutableStateOf(false) }
     var fullScreenPhotoPath by remember { mutableStateOf<String?>(null) }
     var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
 
@@ -736,6 +809,16 @@ fun JobDetailScreen(
                     }
                 }
 
+                // Assigned Crew & Live Status Bento Card
+                JobAssignedCrewCard(
+                    assignedCrew = crewDispatchState.assignedCrew,
+                    onOpenAssignSheet = { showAssignCrewSheet = true },
+                    onCycleMemberStatus = { crewId, nextStatus ->
+                        viewModel.updateCrewMemberAvailability(crewId, nextStatus)
+                    },
+                    onCallMember = { phone -> ExternalIntents.dialPhone(context, phone) }
+                )
+
                 // Client, Crew, Vehicles, Notes
                 Card(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -747,7 +830,7 @@ fun JobDetailScreen(
                         modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Text("Crew & Job Info", style = MaterialTheme.typography.titleMedium)
+                        Text("Client & Job Info", style = MaterialTheme.typography.titleMedium)
 
                         if (!current.clientName.isNullOrBlank() || !current.clientPhone.isNullOrBlank()) {
                             DetailRow(
@@ -844,6 +927,26 @@ fun JobDetailScreen(
                 }
 
                 Spacer(modifier = Modifier.height(24.dp))
+            }
+        }
+
+        if (showAssignCrewSheet) {
+            val assignSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+            ModalBottomSheet(
+                onDismissRequest = { showAssignCrewSheet = false },
+                sheetState = assignSheetState
+            ) {
+                AssignCrewToJobSheetContent(
+                    assignableJobs = listOf(current),
+                    lockedJob = current,
+                    crewMembers = crewDispatchState.allCrewMembers,
+                    allJobs = crewDispatchState.allJobs,
+                    dayOverrides = crewDispatchState.dayOverrides,
+                    onSaveAssignment = { _, selectedNames ->
+                        viewModel.updateCrewAssignment(selectedNames)
+                    },
+                    onDismiss = { showAssignCrewSheet = false }
+                )
             }
         }
 

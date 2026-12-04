@@ -67,3 +67,21 @@ interface ClientProfileDao {
     @Query("SELECT COUNT(*) FROM client_profiles")
     suspend fun countClients(): Int
 }
+
+@Dao
+interface CrewAvailabilityDayDao {
+    @Query("SELECT * FROM crew_availability_days ORDER BY epochDay ASC")
+    fun observeAllOverrides(): Flow<List<CrewDayOverrideEntity>>
+
+    @Query("SELECT * FROM crew_availability_days WHERE crewMemberId = :crewMemberId ORDER BY epochDay ASC")
+    fun observeOverridesForCrew(crewMemberId: Long): Flow<List<CrewDayOverrideEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertOverride(overrideEntry: CrewDayOverrideEntity)
+
+    @Query("DELETE FROM crew_availability_days WHERE crewMemberId = :crewMemberId AND epochDay = :epochDay")
+    suspend fun deleteOverride(crewMemberId: Long, epochDay: Long)
+
+    @Query("DELETE FROM crew_availability_days WHERE crewMemberId = :crewMemberId")
+    suspend fun deleteOverridesForCrew(crewMemberId: Long)
+}
